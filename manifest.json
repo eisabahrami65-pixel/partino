@@ -1,0 +1,21 @@
+{
+  "name": "پارتینو دیتا",
+  "short_name": "پارتینو",
+  "description": "بانک اطلاعاتی جامع قطعات صنعتی",
+  "lang": "fa",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#1e3a8a",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
