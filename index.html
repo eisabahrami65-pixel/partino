@@ -338,6 +338,17 @@ window.PARTINO_DATA = {"generated": "2026-12-18 22:39", "categories": [{"id": "C
     const attrs = (p.attributes||[]).map(a => 
       `<tr><th>${esc(a.name)}</th><td dir="ltr">${esc(a.value)} ${esc(a.unit||'')}</td></tr>`
     ).join('');
+    
+    let datasheetHtml = '';
+    if (p.primary_source && p.primary_source.exact_url) {
+      datasheetHtml = `
+        <div class="datasheet-box">
+          <div class="datasheet-title">✓ منبع تأییدکننده</div>
+          <div class="datasheet-url"><a href="${esc(p.primary_source.exact_url)}" target="_blank" rel="noopener">${esc(p.primary_source.exact_url)}</a></div>
+          ${p.primary_source.page ? `<div style="font-size:12px;color:#475569;margin-bottom:6px">${esc(p.primary_source.page)}</div>` : ''}
+          ${p.primary_source.snippet ? `<div class="datasheet-snippet">"${esc(p.primary_source.snippet)}"</div>` : ''}
+        </div>`;
+    }
     document.getElementById('modal-body').innerHTML = `
       <h2>${esc(p.name_fa)||'(بدون نام)'}</h2>
       ${p.name_en?`<div class="modal-en">${esc(p.name_en)}</div>`:''}
@@ -355,7 +366,9 @@ window.PARTINO_DATA = {"generated": "2026-12-18 22:39", "categories": [{"id": "C
       <p class="modal-disclaimer">
         ⚠️ این اطلاعات جنبهٔ راهنما دارند. برای سفارش نهایی، با کاتالوگ رسمی سازنده تطبیق دهید.
       </p>
-    `;
+    
+    ${datasheetHtml}
+  `;
     document.getElementById('copy-info-btn').addEventListener('click', function() { copyInfo(p, this); });
     document.getElementById('modal').classList.remove('hidden');
     document.body.style.overflow = 'hidden';
