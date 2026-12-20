@@ -123,6 +123,7 @@ input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appe
 .results-actions { min-width: 0; }
 .results-actions select { min-width: 0; max-width: 100%; }
 
+.header-count { display: none !important; }
 </style>
 </head>
 <body>
@@ -234,7 +235,7 @@ window.PARTINO_DATA = {"generated": "2026-12-18 22:39", "categories": [{"id": "C
   const brands = D.brands || [];
 
   document.getElementById('year').textContent = new Date().getFullYear();
-  document.getElementById('header-count').textContent = parts.length + ' قطعه';
+  document.getElementById('header-count').style.display='none';
 
   // Popular categories (by count)
   const catCounts = {};
@@ -339,9 +340,7 @@ window.PARTINO_DATA = {"generated": "2026-12-18 22:39", "categories": [{"id": "C
         ? total + ' قطعه یافت شد'
         : expectedShown + ' از ' + total + ' قطعه یافت شد';
     }
-    if (state.page === 1) {
-      setTimeout(function() { resultsSection.scrollIntoView({behavior: 'smooth', block: 'start'}); }, 80);
-    }
+    // auto-scroll removed on typing
 
     const shown = list.slice(0, state.page * state.perPage);
     document.getElementById('results-count').textContent = 
