@@ -126,6 +126,44 @@ input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appe
 .header-count { display: none !important; }
 </style>
 
+
+<style id="layout-fix-v24">
+  /* 1) گرید منظم برای دسته‌بندی‌های پرکاربرد */
+  #category-chips {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+    width: 100% !important;
+    direction: rtl !important;
+  }
+  #category-chips .cat-chip {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    box-sizing: border-box !important;
+    margin: 0 !important;
+    padding: 10px 12px !important;
+    font-size: 13px !important;
+    line-height: 1.4 !important;
+    text-align: right !important;
+    overflow: hidden !important;
+  }
+  #category-chips .cat-chip .chip-count {
+    flex-shrink: 0 !important;
+    margin-right: 6px !important;
+  }
+  @media (min-width: 640px) {
+    #category-chips {
+      grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    }
+  }
+  /* 2) اصلاح جهت کادر منبع تأییدکننده (Snippet / URL) */
+  .source-snippet, .source-url, [dir="ltr"] {
+    unicode-bidi: isolate !important;
+  }
+</style>
+
 </head>
 <body>
 
@@ -496,5 +534,40 @@ window.PARTINO_DATA = {"generated": "2026-12-18 22:39", "categories": [{"id": "C
   render();
 })();
 </script>
+
+<script id="bidi-fix-v24">
+(function() {
+  function fixNode(root) {
+    if (!root || root.nodeType !== 1) return;
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+    var nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(function(txtNode) {
+      var el = txtNode.parentElement;
+      if (!el) return;
+      var t = txtNode.nodeValue || '';
+      if (/https?:\/\//.test(t) || /Catalog\s*page|Tapered Roller|Rolling Bearings/i.test(t) || /d=\d|C0=|C1=/.test(t)) {
+        el.setAttribute('dir', 'ltr');
+        el.style.direction = 'ltr';
+        el.style.textAlign = 'left';
+        el.style.unicodeBidi = 'isolate';
+      }
+    });
+  }
+
+  var obs = new MutationObserver(function(muts) {
+    muts.forEach(function(m) {
+      m.addedNodes.forEach(function(n) {
+        if (n.nodeType === 1) fixNode(n);
+      });
+    });
+  });
+  document.addEventListener('DOMContentLoaded', function() {
+    fixNode(document.body);
+    obs.observe(document.body, { childList: true, subtree: true });
+  });
+})();
+</script>
+
 </body>
 </html>
