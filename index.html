@@ -615,68 +615,67 @@ window.__partinoRender = render;
 </script>
 <script id="yellow-box-fix">
 (function(){
-  function isYellowRGB(r, g, b){
-    return r >= 230 && g >= 210 && b <= 235;
-  }
-
-  function findYellowBoxFrom(textNode){
-    var el = textNode.parentElement;
-    for (var d = 0; d < 15 && el; d++){
-      var bg = getComputedStyle(el).backgroundColor || '';
-      var m = bg.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
-      if (m && isYellowRGB(+m[1], +m[2], +m[3])){
-        return el;
-      }
-      el = el.parentElement;
-    }
-    return null;
-  }
-
-  function findModalAncestor(el){
-    var node = el.parentElement;
-    for (var d = 0; d < 12 && node; d++){
-      var st = getComputedStyle(node);
-      var cls = (node.className || '').toString();
-      var isModal =
-        st.position === 'fixed' ||
-        node.getAttribute('role') === 'dialog' ||
-        /modal|dialog|sheet|overlay|popup/i.test(cls);
-      if (isModal) return node;
-      node = node.parentElement;
-    }
-    return null;
-  }
-
   function process(){
-    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
-    var tn;
-    while (tn = walker.nextNode()){
-      var txt = tn.nodeValue || '';
-      if (txt.indexOf('در حال تکمیل') === -1) continue;
-
-      var yellowBox = findYellowBoxFrom(tn);
-      if (!yellowBox) continue;
-
-      var modal = findModalAncestor(yellowBox);
-      if (!modal) continue;   // main-page banner → leave alone
-
-      var hasGreen = (modal.textContent || '').indexOf('منبع تأییدکننده') !== -1;
-      if (hasGreen){
-        yellowBox.style.setProperty('display', 'none', 'important');
-        yellowBox.setAttribute('data-yellow-hidden', '1');
-      } else if (yellowBox.getAttribute('data-yellow-hidden') === '1'){
-        yellowBox.style.removeProperty('display');
-        yellowBox.removeAttribute('data-yellow-hidden');
+    try {
+      var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
+      var hits = [];
+      var tn;
+      while ((tn = walker.nextNode())) {
+        var v = tn.nodeValue || '';
+        if (v.indexOf('در حال تکمیل') !== -1) hits.push(tn);
       }
-    }
+      for (var i = 0; i < hits.length; i++) {
+        var el = hits[i].parentElement;
+        var box = el;
+        // پیدا کردن کوچک‌ترین باکسی که کل متن هشدار را دارد
+        for (var d = 0; d < 6 && box; d++) {
+          var t = box.textContent || '';
+          if (t.indexOf('در حال تکمیل') !== -1 && t.indexOf('کاتالوگ') !== -1) break;
+          box = box.parentElement;
+        }
+        if (!box) continue;
+
+        // تشخیص اینکه داخل مودال است یا بنر صفحه اصلی
+        var inModal = false;
+        var anc = box.parentElement;
+        for (var u = 0; u < 8 && anc && anc !== document.body; u++) {
+          var at = anc.textContent || '';
+          if (at.indexOf('دسته‌بندی‌های پرکاربرد') !== -1) {
+            inModal = false;
+            break;
+          }
+          if (at.indexOf('منبع تأییدکننده') !== -1 || at.indexOf('کپی اطلاعات قطعه') !== -1) {
+            inModal = true;
+            break;
+          }
+          anc = anc.parentElement;
+        }
+        if (!inModal) continue;
+
+        // بالا رفتن تا پوشش‌دهنده‌ی کامل کادر زرد (با padding/border)
+        var target = box;
+        while (target.parentElement && target.parentElement !== document.body) {
+          var pt = target.parentElement.textContent || '';
+          if (pt.indexOf('کپی اطلاعات قطعه') !== -1 ||
+              pt.indexOf('منبع تأییدکننده') !== -1 ||
+              pt.indexOf('مشخصات فنی') !== -1) {
+            break;
+          }
+          if (pt.length > (target.textContent || '').length + 200) break;
+          target = target.parentElement;
+        }
+        target.style.setProperty('display', 'none', 'important');
+        target.setAttribute('data-yellow-hidden-v33', '1');
+      }
+    } catch (e) {}
   }
 
   function start(){
     new MutationObserver(process).observe(document.body, {
       childList: true, subtree: true, attributes: true
     });
-    setTimeout(process, 200);
-    setTimeout(process, 800);
+    setTimeout(process, 150);
+    setTimeout(process, 600);
     setInterval(process, 500);
   }
 
