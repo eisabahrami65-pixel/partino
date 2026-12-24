@@ -613,78 +613,232 @@ window.__partinoRender = render;
   else setup();
 })();
 </script>
-<script id="yellow-box-fix-v35">
+<script id="url-state-v36">
 (function(){
-  var HIDE_ATTR = 'data-yh35';
-  var style = document.createElement('style');
-  style.textContent = '[' + HIDE_ATTR + '] { display: none !important; }';
-  (document.head || document.documentElement).appendChild(style);
+  'use strict';
 
-  function findModal(){
-    // کوچک‌ترین عنصری که هم دکمه «کپی اطلاعات» و هم کادر سبز «منبع تأییدکننده» را دارد = مودال Level 2
+  function parseHash(){
+    var raw = (location.hash || '').replace(/^#/, '');
+    var p = new URLSearchParams(raw);
+    return {
+      cat: p.get('cat') || '',
+      q: p.get('q') || '',
+      brand: p.get('brand') || '',
+      level: p.get('level') || '',
+      sort: p.get('sort') || 'name',
+      part: p.get('p') || ''
+    };
+  }
+
+  function buildHash(cat, q, brand, level, sort, part){
+    var p = new URLSearchParams();
+    if (cat) p.set('cat', cat);
+    if (q) p.set('q', q);
+    if (brand) p.set('brand', brand);
+    if (level) p.set('level', level);
+    if (sort && sort !== 'name') p.set('sort', sort);
+    if (part) p.set('p', part);
+    var s = p.toString();
+    return s ? '#' + s : '';
+  }
+
+  function getState(){ return window.__partinoState || null; }
+
+  function applyHashToState(){
+    var s = getState();
+    if (!s) return false;
+    var h = parseHash();
+    var changed = false;
+    if (s.cat !== h.cat){ s.cat = h.cat; changed = true; }
+    if (s.q !== h.q){ s.q = h.q; changed = true; }
+    if ('brand' in s && s.brand !== h.brand){ s.brand = h.brand; changed = true; }
+    if ('level' in s && String(s.level || '') !== h.level){ s.level = h.level || ''; changed = true; }
+    if ('sort' in s && s.sort !== h.sort){ s.sort = h.sort; changed = true; }
+    if ('page' in s) s.page = 1;
+    try {
+      var inp = document.querySelector('input[type="search"], input[placeholder*="جستجو"]');
+      if (inp && inp.value !== h.q) inp.value = h.q;
+      var sel = document.getElementById('filter-brand');
+      if (sel && sel.value !== h.brand) sel.value = h.brand;
+    } catch(e){}
+    return changed;
+  }
+
+  function currentModalId(){
     var all = document.querySelectorAll('*');
     var best = null, bestLen = Infinity;
     for (var i = 0; i < all.length; i++){
-      var el = all[i];
-      var t = el.textContent || '';
+      var t = all[i].textContent || '';
       if (t.indexOf('کپی اطلاعات') === -1) continue;
-      if (t.indexOf('تأییدکننده') === -1) continue;
-      if (t.length < bestLen){ best = el; bestLen = t.length; }
+      if (t.indexOf('مشخصات فنی') === -1) continue;
+      if (t.length < bestLen){ best = all[i]; bestLen = t.length; }
     }
-    return best;
+    if (!best) return '';
+    var lbls = best.querySelectorAll('*');
+    for (var j = 0; j < lbls.length; j++){
+      if ((lbls[j].textContent || '').trim() === 'کد فنی'){
+        var sib = lbls[j].previousElementSibling || lbls[j].nextElementSibling;
+        if (sib) return (sib.textContent || '').trim();
+      }
+    }
+    return '';
   }
 
-  function hideYellowInModal(modal){
-    // کادر زرد مودال: «جنبه راهنما» + «تطبیق دهید» (بدون «بانک اطلاعاتی»)
-    var walker = document.createTreeWalker(modal, NodeFilter.SHOW_TEXT, null);
-    var hits = [];
-    var tn;
-    while ((tn = walker.nextNode())){
-      if ((tn.nodeValue || '').indexOf('جنبه راهنما') !== -1) hits.push(tn);
-    }
-    for (var i = 0; i < hits.length; i++){
-      var node = hits[i].parentElement;
-      var candidate = null;
-      for (var d = 0; d < 8 && node && node !== modal; d++){
-        var t = node.textContent || '';
-        // اگر به عنصری رسیدیم که دکمه یا کادر سبز را هم دارد، توقف
-        if (t.indexOf('کپی اطلاعات') !== -1 || t.indexOf('تأییدکننده') !== -1) break;
-        if (t.indexOf('تطبیق دهید') !== -1 && t.length < 500){
-          candidate = node;
+  function currentHash(){
+    var s = getState();
+    var mid = currentModalId();
+    if (!s) return buildHash('', '', '', '', '', mid);
+    return buildHash(s.cat || '', s.q || '', s.brand || '', String(s.level || ''),
+                     s.sort || '', mid);
+  }
+
+  function syncURL(push){
+    var target = location.pathname + location.search + currentHash();
+    var current = location.pathname + location.search + location.hash;
+    if (target === current) return false;
+    if (push) history.pushState({}, '', target);
+    else history.replaceState({}, '', target);
+    return true;
+  }
+
+  function tryCloseModal(){
+    var btns = document.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++){
+      var b = btns[i];
+      var t = (b.textContent || '').trim();
+      if (t === '×' || t === '✕' || t === 'X'){
+        var anc = b.parentElement;
+        for (var d = 0; d < 8 && anc; d++){
+          if ((anc.textContent || '').indexOf('کپی اطلاعات') !== -1){ b.click(); return true; }
+          anc = anc.parentElement;
         }
-        node = node.parentElement;
       }
-      if (candidate){
-        candidate.setAttribute(HIDE_ATTR, '1');
-        try { candidate.style.setProperty('display', 'none', 'important'); } catch(e){}
-      }
+    }
+    document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+    return false;
+  }
+
+  function tryOpenModal(partId){
+    if (!partId) return;
+    if (currentModalId() === partId) return;
+    var parts = (window.PARTINO_DATA || {}).parts || [];
+    var part = null;
+    for (var i = 0; i < parts.length; i++){
+      if (parts[i].id === partId){ part = parts[i]; break; }
+    }
+    if (!part) return;
+    var btns = document.querySelectorAll('button');
+    for (var j = 0; j < btns.length; j++){
+      if ((btns[j].textContent || '').indexOf('مشاهده جزئیات') === -1) continue;
+      var card = btns[j].closest('article, section, [class*="card"], [class*="Card"]') || btns[j].parentElement;
+      if (card && (card.textContent || '').indexOf(part.mpn) !== -1){ btns[j].click(); return; }
+    }
+    var s = getState();
+    if (s && s.q !== part.mpn){
+      s.q = part.mpn;
+      if (s.page) s.page = 1;
+      if (window.__partinoRender){ try { window.__partinoRender(); } catch(e){} }
+      setTimeout(function(){ tryOpenModal(partId); }, 250);
     }
   }
 
-  function process(){
+  function hideYellowInLevel2(){
     try {
-      var modal = findModal();
+      var all = document.querySelectorAll('*');
+      var modal = null, ml = Infinity;
+      for (var i = 0; i < all.length; i++){
+        var t = all[i].textContent || '';
+        if (t.indexOf('کپی اطلاعات') === -1) continue;
+        if (t.indexOf('تأییدکننده') === -1) continue;
+        if (t.length < ml){ modal = all[i]; ml = t.length; }
+      }
       if (!modal) return;
-      hideYellowInModal(modal);
+      var walker = document.createTreeWalker(modal, NodeFilter.SHOW_TEXT, null);
+      var hits = [], tn;
+      while ((tn = walker.nextNode())){
+        if ((tn.nodeValue || '').indexOf('تطبیق') !== -1) hits.push(tn);
+      }
+      for (var j = 0; j < hits.length; j++){
+        var node = hits[j].parentElement, box = null;
+        for (var d = 0; d < 8 && node && node !== modal; d++){
+          var tx = node.textContent || '';
+          if (tx.length < 500 && tx.indexOf('راهنما') !== -1 && tx.indexOf('تطبیق') !== -1) box = node;
+          node = node.parentElement;
+        }
+        if (box){
+          box.setAttribute('data-yh36', '1');
+          box.style.setProperty('display', 'none', 'important');
+        }
+      }
     } catch(e){}
   }
 
-  function start(){
-    if (!document.body){ setTimeout(start, 100); return; }
-    new MutationObserver(process).observe(document.body, {
-      childList: true, subtree: true, attributes: true, characterData: true
-    });
-    setTimeout(process, 100);
-    setTimeout(process, 400);
-    setTimeout(process, 1200);
-    setInterval(process, 500);
+  var st = document.createElement('style');
+  st.textContent = '[data-yh36]{display:none !important;}';
+  (document.head || document.documentElement).appendChild(st);
+
+  var lastCat = null;
+  var lastSig = '';
+  var modalWasOpen = false;
+  var modalPushed = false;
+
+  function poll(){
+    var s = getState();
+    if (!s){ hideYellowInLevel2(); return; }
+    var catChanged = (s.cat !== lastCat) && (lastCat !== null);
+    var sig = JSON.stringify({q:s.q, brand:s.brand, level:s.level, sort:s.sort});
+    var otherChanged = sig !== lastSig;
+    if (catChanged || otherChanged){
+      syncURL(catChanged);
+    }
+    lastCat = s.cat;
+    lastSig = sig;
+
+    var modalId = currentModalId();
+    var urlModalId = parseHash().part;
+    if (modalId && urlModalId !== modalId){
+      syncURL(true);
+      modalPushed = true;
+    } else if (!modalId && modalWasOpen){
+      if (modalPushed){
+        modalPushed = false;
+        history.back();
+      } else if (urlModalId){
+        syncURL(false);
+      }
+    }
+    modalWasOpen = !!modalId;
+
+    hideYellowInLevel2();
   }
 
-  if (document.readyState === 'loading'){
-    document.addEventListener('DOMContentLoaded', start);
-  } else {
-    start();
+  window.addEventListener('popstate', function(){
+    var h = parseHash();
+    var changed = applyHashToState();
+    if (changed && window.__partinoRender){ try { window.__partinoRender(); } catch(e){} }
+    setTimeout(function(){
+      var curId = currentModalId();
+      if (h.part && curId !== h.part){ tryOpenModal(h.part); }
+      else if (!h.part && curId){ tryCloseModal(); }
+    }, 120);
+  });
+
+  document.addEventListener('keydown', function(e){
+    if (e.key === 'Escape' && currentModalId()){ tryCloseModal(); }
+  });
+
+  function init(){
+    var s = getState();
+    if (!s || !window.__partinoRender){ setTimeout(init, 200); return; }
+    var h = parseHash();
+    var changed = applyHashToState();
+    if (changed){ try { window.__partinoRender(); } catch(e){} }
+    lastCat = s.cat;
+    lastSig = JSON.stringify({q:s.q, brand:s.brand, level:s.level, sort:s.sort});
+    if (h.part){ setTimeout(function(){ tryOpenModal(h.part); }, 300); }
+    setInterval(poll, 400);
   }
+  init();
 })();
 </script>
 </body>
