@@ -615,40 +615,61 @@ window.__partinoRender = render;
 </script>
 <script id="yellow-box-fix">
 (function(){
-  function isYellow(el){
-    var bg = getComputedStyle(el).backgroundColor || '';
-    var m = bg.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+  function isYellowBg(bg){
+    var m = (bg || '').match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
     if (!m) return false;
     var r = +m[1], g = +m[2], b = +m[3];
     return r >= 240 && g >= 220 && b <= 230;
   }
-  function hideIn(modal){
-    var txt = modal.textContent || '';
-    if (!/Level\s*2/.test(txt)) return;
+
+  function hideIn(container){
+    var txt = container.textContent || '';
+    // مارکر واقعی Level 2: کادر سبز «منبع تأییدکننده»
     if (txt.indexOf('منبع تأییدکننده') === -1) return;
-    var els = modal.querySelectorAll('*');
-    for (var i = 0; i < els.length; i++) {
-      var el = els[i];
+    if (txt.indexOf('در حال تکمیل') === -1) return;
+
+    var all = container.querySelectorAll('*');
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i];
       if (el.children.length > 0) continue;
-      if ((el.textContent || '').indexOf('در حال تکمیل') !== -1) {
-        var p = el.parentElement;
-        for (var d = 0; d < 5 && p; d++) {
-          if (isYellow(p)) { p.style.display = 'none'; return; }
-          p = p.parentElement;
+      if ((el.textContent || '').indexOf('در حال تکمیل') === -1) continue;
+
+      // بالا رفتن تا رسیدن به باکس زرد
+      var node = el;
+      for (var d = 0; d < 8 && node && node !== container; d++) {
+        var bg = getComputedStyle(node).backgroundColor || '';
+        if (isYellowBg(bg)) {
+          node.style.setProperty('display', 'none', 'important');
+          return;
         }
+        node = node.parentElement;
+      }
+      // fallback: مخفی کردن والد مستقیم
+      if (el.parentElement) {
+        el.parentElement.style.setProperty('display', 'none', 'important');
       }
     }
   }
+
   function scan(){
-    var modals = document.querySelectorAll(
-      '[role="dialog"],[class*="modal"],[class*="Modal"],[class*="overlay"],[class*="dialog"],[class*="sheet"]'
-    );
-    modals.forEach(hideIn);
+    var sels = '[role="dialog"],[class*="modal"],[class*="Modal"],[class*="dialog"],[class*="Dialog"],[class*="overlay"],[class*="Overlay"],[class*="sheet"],[class*="Sheet"],[class*="popup"],[class*="Popup"]';
+    var modals = document.querySelectorAll(sels);
+    if (modals.length > 0) {
+      for (var i = 0; i < modals.length; i++) hideIn(modals[i]);
+    } else {
+      hideIn(document.body);
+    }
   }
+
   function start(){
-    new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
-    setTimeout(scan, 500);
+    new MutationObserver(scan).observe(document.body, {
+      childList: true, subtree: true, attributes: true
+    });
+    setTimeout(scan, 200);
+    setTimeout(scan, 800);
+    setInterval(scan, 500);
   }
+
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 })();
