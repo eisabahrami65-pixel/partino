@@ -202,7 +202,8 @@ input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appe
 
   <section class="categories-section" id="categories-section">
     <div class="section-title">دسته‌بندی‌های پرکاربرد</div>
-    <div class="category-chips" id="category-chips"></div>
+    <button id="back-to-all-btn" type="button" style="display:none;align-items:center;gap:6px;margin:8px 0 14px;padding:9px 14px;border:1px solid #cbd5e1;background:#fff;border-radius:10px;font-family:inherit;font-size:13px;color:#1e293b;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,0.04);">← بازگشت به همه قطعات</button>
+<div class="category-chips" id="category-chips"></div>
   </section>
 
   <section class="empty-state" id="empty-state">
@@ -292,6 +293,7 @@ window.PARTINO_DATA = {"generated": "2026-12-24 00:59", "categories": [{"id": "C
   });
 
   const state = { q: '', cat: '', brand: '', sort: 'name', page: 1, perPage: 24 };
+window.__partinoState = state;
 
   function normalize(s) {
     return (s||'').toString().toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\u064B-\u0652]/g,'');
@@ -415,6 +417,8 @@ window.PARTINO_DATA = {"generated": "2026-12-24 00:59", "categories": [{"id": "C
 
     loadMoreWrap.classList.toggle('hidden', shown.length >= total);
   }
+window.__partinoRender = render;
+
 
   function clearAll() {
     state.q = ''; state.cat = ''; state.brand = ''; state.page = 1;
@@ -566,6 +570,73 @@ window.PARTINO_DATA = {"generated": "2026-12-24 00:59", "categories": [{"id": "C
     fixNode(document.body);
     obs.observe(document.body, { childList: true, subtree: true });
   });
+})();
+</script>
+
+
+<script id="back-btn-wiring">
+(function(){
+  function setup(){
+    var btn = document.getElementById('back-to-all-btn');
+    if (!btn) return;
+
+    function isFiltered(){
+      if (window.__partinoState) {
+        var s = window.__partinoState;
+        return !!(s.cat || (s.q && s.q.length));
+      }
+      return false;
+    }
+
+    function updateVisibility(){
+      try {
+        btn.style.display = isFiltered() ? 'inline-flex' : 'none';
+      } catch(e) {}
+    }
+
+    btn.addEventListener('click', function(){
+      try {
+        if (window.__partinoState && window.__partinoRender) {
+          var s = window.__partinoState;
+          s.cat = '';
+          s.q = '';
+          s.brand = '';
+          s.sort = 'name';
+          s.page = 1;
+          // clear search input
+          var inp = document.querySelector('input[type="search"], input[id*="search"], input[placeholder*="جستجو"]');
+          if (inp) inp.value = '';
+          window.__partinoRender();
+          setTimeout(updateVisibility, 50);
+          try { window.scrollTo({top:0, behavior:'smooth'}); } catch(e) { window.scrollTo(0, 0); }
+        } else {
+          location.reload();
+        }
+      } catch(e) {
+        location.reload();
+      }
+    });
+
+    // make logo clickable as "home" button
+    try {
+      var logo = document.querySelector('header .logo, header .brand, header h1, .brand, .logo');
+      if (logo) {
+        var isLink = logo.tagName === 'A' || logo.closest('a');
+        if (!isLink) {
+          logo.style.cursor = 'pointer';
+          logo.addEventListener('click', function(){ location.reload(); });
+        }
+      }
+    } catch(e) {}
+
+    setInterval(updateVisibility, 400);
+    updateVisibility();
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', setup);
+  } else {
+    setup();
+  }
 })();
 </script>
 
