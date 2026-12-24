@@ -613,90 +613,64 @@ window.__partinoRender = render;
   else setup();
 })();
 </script>
-<script id="yellow-box-fix-v34">
+<script id="yellow-box-fix-v35">
 (function(){
-  var HIDE_ATTR = 'data-yh34';
-
-  // CSS rule with !important that beats inline styles
+  var HIDE_ATTR = 'data-yh35';
   var style = document.createElement('style');
   style.textContent = '[' + HIDE_ATTR + '] { display: none !important; }';
   (document.head || document.documentElement).appendChild(style);
 
-  // Normalize: remove spaces + ZWNJ, unify Arabic/Persian letters
-  function compact(s) {
-    return (s || '')
-      .replace(/ي/g, 'ی')
-      .replace(/ك/g, 'ک')
-      .replace(/ۀ/g, 'ه')
-      .replace(/\u200c/g, '')
-      .replace(/\s+/g, '');
-  }
-
-  function hasAny(s, needles) {
-    var cs = compact(s);
-    for (var i = 0; i < needles.length; i++) {
-      if (cs.indexOf(compact(needles[i])) !== -1) return true;
-    }
-    return false;
-  }
-
-  function findModal() {
+  function findModal(){
+    // کوچک‌ترین عنصری که هم دکمه «کپی اطلاعات» و هم کادر سبز «منبع تأییدکننده» را دارد = مودال Level 2
     var all = document.querySelectorAll('*');
-    var best = null;
-    var bestLen = Infinity;
-    for (var i = 0; i < all.length; i++) {
+    var best = null, bestLen = Infinity;
+    for (var i = 0; i < all.length; i++){
       var el = all[i];
       var t = el.textContent || '';
-      if (!hasAny(t, ['کپی اطلاعات'])) continue;
-      if (!hasAny(t, ['تکمیل', 'تکميل'])) continue;
-      if (!hasAny(t, ['منبع تأییدکننده'])) continue;
-      if (t.length < bestLen) {
-        best = el;
-        bestLen = t.length;
-      }
+      if (t.indexOf('کپی اطلاعات') === -1) continue;
+      if (t.indexOf('تأییدکننده') === -1) continue;
+      if (t.length < bestLen){ best = el; bestLen = t.length; }
     }
     return best;
   }
 
-  function hideInModal(modal) {
-    var all = modal.querySelectorAll('*');
-    for (var i = 0; i < all.length; i++) {
-      var el = all[i];
-      if (el.hasAttribute(HIDE_ATTR)) continue;
-      var t = el.textContent || '';
-      if (!hasAny(t, ['تکمیل', 'تکميل'])) continue;
-      if (!hasAny(t, ['کاتالوگ'])) continue;
-      if (t.length > 500) continue;
-
-      var node = el;
-      for (var d = 0; d < 4 && node && node !== modal; d++) {
-        node.setAttribute(HIDE_ATTR, '1');
-        try { node.style.setProperty('display', 'none', 'important'); } catch(e) {}
-        var parent = node.parentElement;
-        if (!parent || parent === modal) break;
-        var pt = parent.textContent || '';
-        if (hasAny(pt, ['کپی اطلاعات', 'منبع تأییدکننده', 'مشخصات فنی'])) break;
-        if (pt.length > t.length + 100) break;
-        node = parent;
+  function hideYellowInModal(modal){
+    // کادر زرد مودال: «جنبه راهنما» + «تطبیق دهید» (بدون «بانک اطلاعاتی»)
+    var walker = document.createTreeWalker(modal, NodeFilter.SHOW_TEXT, null);
+    var hits = [];
+    var tn;
+    while ((tn = walker.nextNode())){
+      if ((tn.nodeValue || '').indexOf('جنبه راهنما') !== -1) hits.push(tn);
+    }
+    for (var i = 0; i < hits.length; i++){
+      var node = hits[i].parentElement;
+      var candidate = null;
+      for (var d = 0; d < 8 && node && node !== modal; d++){
+        var t = node.textContent || '';
+        // اگر به عنصری رسیدیم که دکمه یا کادر سبز را هم دارد، توقف
+        if (t.indexOf('کپی اطلاعات') !== -1 || t.indexOf('تأییدکننده') !== -1) break;
+        if (t.indexOf('تطبیق دهید') !== -1 && t.length < 500){
+          candidate = node;
+        }
+        node = node.parentElement;
+      }
+      if (candidate){
+        candidate.setAttribute(HIDE_ATTR, '1');
+        try { candidate.style.setProperty('display', 'none', 'important'); } catch(e){}
       }
     }
   }
 
-  function process() {
+  function process(){
     try {
       var modal = findModal();
       if (!modal) return;
-      hideInModal(modal);
-    } catch(e) {
-      console.log('[yh34] err', e);
-    }
+      hideYellowInModal(modal);
+    } catch(e){}
   }
 
-  function start() {
-    if (!document.body) {
-      setTimeout(start, 100);
-      return;
-    }
+  function start(){
+    if (!document.body){ setTimeout(start, 100); return; }
     new MutationObserver(process).observe(document.body, {
       childList: true, subtree: true, attributes: true, characterData: true
     });
@@ -706,7 +680,7 @@ window.__partinoRender = render;
     setInterval(process, 500);
   }
 
-  if (document.readyState === 'loading') {
+  if (document.readyState === 'loading'){
     document.addEventListener('DOMContentLoaded', start);
   } else {
     start();
