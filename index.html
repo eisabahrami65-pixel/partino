@@ -166,6 +166,8 @@ input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appe
 
 </head>
 <body>
+<button id="back-to-all-btn" type="button" style="display:none;position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:99999;padding:9px 16px;border:none;background:#1e40af;color:#fff;border-radius:24px;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,0.3);">← بازگشت به همه قطعات</button>
+
 
 <header>
   <div class="container header-inner">
@@ -202,8 +204,7 @@ input[type="search"]::-webkit-search-decoration { -webkit-appearance: none; appe
 
   <section class="categories-section" id="categories-section">
     <div class="section-title">دسته‌بندی‌های پرکاربرد</div>
-    <button id="back-to-all-btn" type="button" style="display:none;align-items:center;gap:6px;margin:8px 0 14px;padding:9px 14px;border:1px solid #cbd5e1;background:#fff;border-radius:10px;font-family:inherit;font-size:13px;color:#1e293b;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,0.04);">← بازگشت به همه قطعات</button>
-<div class="category-chips" id="category-chips"></div>
+    <div class="category-chips" id="category-chips"></div>
   </section>
 
   <section class="empty-state" id="empty-state">
@@ -380,8 +381,8 @@ window.__partinoState = state;
     const promoEl = document.getElementById('results-promo');
     if (promoEl) {
       promoEl.textContent = expectedShown === total
-        ? total + ' قطعه یافت شد'
-        : expectedShown + ' از ' + total + ' قطعه یافت شد';
+        ? total + ' قطعه'
+        : expectedShown + ' از ' + total + ' قطعه';
     }
     // auto-scroll removed on typing
 
@@ -576,69 +577,81 @@ window.__partinoRender = render;
 
 <script id="back-btn-wiring">
 (function(){
+  function findClear(){
+    var els = document.querySelectorAll('a,button,span,div,p,strong');
+    for (var i = 0; i < els.length; i++) {
+      var t = (els[i].textContent || '').trim();
+      if ((t === 'پاک کردن همه' || (t.length < 30 && t.indexOf('پاک کردن') === 0))
+          && els[i].offsetParent !== null) {
+        return els[i];
+      }
+    }
+    return null;
+  }
+
   function setup(){
     var btn = document.getElementById('back-to-all-btn');
-    if (!btn) return;
-
-    function isFiltered(){
-      if (window.__partinoState) {
-        var s = window.__partinoState;
-        return !!(s.cat || (s.q && s.q.length));
-      }
-      return false;
+    if (!btn) { setTimeout(setup, 200); return; }
+    function update(){
+      btn.style.display = findClear() ? 'block' : 'none';
     }
-
-    function updateVisibility(){
-      try {
-        btn.style.display = isFiltered() ? 'inline-flex' : 'none';
-      } catch(e) {}
-    }
-
-    btn.addEventListener('click', function(){
-      try {
-        if (window.__partinoState && window.__partinoRender) {
-          var s = window.__partinoState;
-          s.cat = '';
-          s.q = '';
-          s.brand = '';
-          s.sort = 'name';
-          s.page = 1;
-          // clear search input
-          var inp = document.querySelector('input[type="search"], input[id*="search"], input[placeholder*="جستجو"]');
-          if (inp) inp.value = '';
-          window.__partinoRender();
-          setTimeout(updateVisibility, 50);
-          try { window.scrollTo({top:0, behavior:'smooth'}); } catch(e) { window.scrollTo(0, 0); }
-        } else {
-          location.reload();
-        }
-      } catch(e) {
-        location.reload();
+    btn.addEventListener('click', function(e){
+      e.preventDefault(); e.stopPropagation();
+      var cl = findClear();
+      if (cl) {
+        try { cl.click(); } catch(err) {}
+        setTimeout(update, 250);
+        window.scrollTo(0, 0);
+      } else {
+        location.href = location.pathname;
       }
     });
-
-    // make logo clickable as "home" button
-    try {
-      var logo = document.querySelector('header .logo, header .brand, header h1, .brand, .logo');
-      if (logo) {
-        var isLink = logo.tagName === 'A' || logo.closest('a');
-        if (!isLink) {
-          logo.style.cursor = 'pointer';
-          logo.addEventListener('click', function(){ location.reload(); });
-        }
-      }
-    } catch(e) {}
-
-    setInterval(updateVisibility, 400);
-    updateVisibility();
+    setInterval(update, 300);
+    update();
   }
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', setup);
-  } else {
-    setup();
-  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', setup);
+  else setup();
 })();
 </script>
-
+<script id="yellow-box-fix">
+(function(){
+  function isYellow(el){
+    var bg = getComputedStyle(el).backgroundColor || '';
+    var m = bg.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+    if (!m) return false;
+    var r = +m[1], g = +m[2], b = +m[3];
+    return r >= 240 && g >= 220 && b <= 230;
+  }
+  function hideIn(modal){
+    var txt = modal.textContent || '';
+    if (!/Level\s*2/.test(txt)) return;
+    if (txt.indexOf('منبع تأییدکننده') === -1) return;
+    var els = modal.querySelectorAll('*');
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      if (el.children.length > 0) continue;
+      if ((el.textContent || '').indexOf('در حال تکمیل') !== -1) {
+        var p = el.parentElement;
+        for (var d = 0; d < 5 && p; d++) {
+          if (isYellow(p)) { p.style.display = 'none'; return; }
+          p = p.parentElement;
+        }
+      }
+    }
+  }
+  function scan(){
+    var modals = document.querySelectorAll(
+      '[role="dialog"],[class*="modal"],[class*="Modal"],[class*="overlay"],[class*="dialog"],[class*="sheet"]'
+    );
+    modals.forEach(hideIn);
+  }
+  function start(){
+    new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
+    setTimeout(scan, 500);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
+})();
+</script>
 </body>
 </html>
