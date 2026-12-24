@@ -613,69 +613,96 @@ window.__partinoRender = render;
   else setup();
 })();
 </script>
-<script id="yellow-box-fix">
+<script id="yellow-box-fix-v34">
 (function(){
-  function process(){
-    try {
-      var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null);
-      var hits = [];
-      var tn;
-      while ((tn = walker.nextNode())) {
-        var v = tn.nodeValue || '';
-        if (v.indexOf('در حال تکمیل') !== -1) hits.push(tn);
-      }
-      for (var i = 0; i < hits.length; i++) {
-        var el = hits[i].parentElement;
-        var box = el;
-        // پیدا کردن کوچک‌ترین باکسی که کل متن هشدار را دارد
-        for (var d = 0; d < 6 && box; d++) {
-          var t = box.textContent || '';
-          if (t.indexOf('در حال تکمیل') !== -1 && t.indexOf('کاتالوگ') !== -1) break;
-          box = box.parentElement;
-        }
-        if (!box) continue;
+  var HIDE_ATTR = 'data-yh34';
 
-        // تشخیص اینکه داخل مودال است یا بنر صفحه اصلی
-        var inModal = false;
-        var anc = box.parentElement;
-        for (var u = 0; u < 8 && anc && anc !== document.body; u++) {
-          var at = anc.textContent || '';
-          if (at.indexOf('دسته‌بندی‌های پرکاربرد') !== -1) {
-            inModal = false;
-            break;
-          }
-          if (at.indexOf('منبع تأییدکننده') !== -1 || at.indexOf('کپی اطلاعات قطعه') !== -1) {
-            inModal = true;
-            break;
-          }
-          anc = anc.parentElement;
-        }
-        if (!inModal) continue;
+  // CSS rule with !important that beats inline styles
+  var style = document.createElement('style');
+  style.textContent = '[' + HIDE_ATTR + '] { display: none !important; }';
+  (document.head || document.documentElement).appendChild(style);
 
-        // بالا رفتن تا پوشش‌دهنده‌ی کامل کادر زرد (با padding/border)
-        var target = box;
-        while (target.parentElement && target.parentElement !== document.body) {
-          var pt = target.parentElement.textContent || '';
-          if (pt.indexOf('کپی اطلاعات قطعه') !== -1 ||
-              pt.indexOf('منبع تأییدکننده') !== -1 ||
-              pt.indexOf('مشخصات فنی') !== -1) {
-            break;
-          }
-          if (pt.length > (target.textContent || '').length + 200) break;
-          target = target.parentElement;
-        }
-        target.style.setProperty('display', 'none', 'important');
-        target.setAttribute('data-yellow-hidden-v33', '1');
-      }
-    } catch (e) {}
+  // Normalize: remove spaces + ZWNJ, unify Arabic/Persian letters
+  function compact(s) {
+    return (s || '')
+      .replace(/ي/g, 'ی')
+      .replace(/ك/g, 'ک')
+      .replace(/ۀ/g, 'ه')
+      .replace(/\u200c/g, '')
+      .replace(/\s+/g, '');
   }
 
-  function start(){
+  function hasAny(s, needles) {
+    var cs = compact(s);
+    for (var i = 0; i < needles.length; i++) {
+      if (cs.indexOf(compact(needles[i])) !== -1) return true;
+    }
+    return false;
+  }
+
+  function findModal() {
+    var all = document.querySelectorAll('*');
+    var best = null;
+    var bestLen = Infinity;
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i];
+      var t = el.textContent || '';
+      if (!hasAny(t, ['کپی اطلاعات'])) continue;
+      if (!hasAny(t, ['تکمیل', 'تکميل'])) continue;
+      if (!hasAny(t, ['منبع تأییدکننده'])) continue;
+      if (t.length < bestLen) {
+        best = el;
+        bestLen = t.length;
+      }
+    }
+    return best;
+  }
+
+  function hideInModal(modal) {
+    var all = modal.querySelectorAll('*');
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i];
+      if (el.hasAttribute(HIDE_ATTR)) continue;
+      var t = el.textContent || '';
+      if (!hasAny(t, ['تکمیل', 'تکميل'])) continue;
+      if (!hasAny(t, ['کاتالوگ'])) continue;
+      if (t.length > 500) continue;
+
+      var node = el;
+      for (var d = 0; d < 4 && node && node !== modal; d++) {
+        node.setAttribute(HIDE_ATTR, '1');
+        try { node.style.setProperty('display', 'none', 'important'); } catch(e) {}
+        var parent = node.parentElement;
+        if (!parent || parent === modal) break;
+        var pt = parent.textContent || '';
+        if (hasAny(pt, ['کپی اطلاعات', 'منبع تأییدکننده', 'مشخصات فنی'])) break;
+        if (pt.length > t.length + 100) break;
+        node = parent;
+      }
+    }
+  }
+
+  function process() {
+    try {
+      var modal = findModal();
+      if (!modal) return;
+      hideInModal(modal);
+    } catch(e) {
+      console.log('[yh34] err', e);
+    }
+  }
+
+  function start() {
+    if (!document.body) {
+      setTimeout(start, 100);
+      return;
+    }
     new MutationObserver(process).observe(document.body, {
-      childList: true, subtree: true, attributes: true
+      childList: true, subtree: true, attributes: true, characterData: true
     });
-    setTimeout(process, 150);
-    setTimeout(process, 600);
+    setTimeout(process, 100);
+    setTimeout(process, 400);
+    setTimeout(process, 1200);
     setInterval(process, 500);
   }
 
